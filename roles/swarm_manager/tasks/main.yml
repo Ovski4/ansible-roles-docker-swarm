@@ -7,6 +7,8 @@
 - name: Init a new swarm
   community.docker.docker_swarm:
     state: present
+    advertise_addr: "{{ swarm_advertise_addr | default(omit) }}"
+    data_path_addr: "{{ swarm_advertise_addr | default(omit) }}"
 
 - name: Retrieve the swarm worker token
   ansible.builtin.command: docker swarm join-token -q worker

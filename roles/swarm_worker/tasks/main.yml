@@ -9,10 +9,38 @@
     state: present
     update_cache: true
 
+- name: Read the node's current swarm state
+  ansible.builtin.command: docker info --format '{% raw %}{{json .Swarm}}{% endraw %}'
+  register: swarm_worker_info
+  changed_when: false
+
+- name: Check if the node announces the wrong address
+  ansible.builtin.set_fact:
+    swarm_worker_wrong_addr: >-
+      {{
+        swarm_advertise_addr is defined
+        and (swarm_worker_info.stdout | from_json).LocalNodeState == 'active'
+        and (swarm_worker_info.stdout | from_json).NodeAddr != swarm_advertise_addr
+      }}
+
+- name: The node leaves the swarm to rejoin with the right address
+  community.docker.docker_swarm:
+    state: absent
+  when: swarm_worker_wrong_addr
+
+- name: The old node entry is removed from the manager
+  community.docker.docker_swarm:
+    state: remove
+    node_id: "{{ (swarm_worker_info.stdout | from_json).NodeID }}"
+    force: true
+  delegate_to: "{{ groups.swarm_managers[0] }}"
+  when: swarm_worker_wrong_addr
+
 - name: The worker node is joined to the manager
   community.docker.docker_swarm:
     state: join
     join_token: "{{ hostvars[groups.swarm_managers[0]].swarm_manager_worker_token.stdout }}"
-    advertise_addr: "{{ swarm_manager_addr }}"
+    advertise_addr: "{{ swarm_advertise_addr | default(omit) }}"
+    data_path_addr: "{{ swarm_advertise_addr | default(omit) }}"
     remote_addrs:
       - "{{ swarm_manager_addr }}"

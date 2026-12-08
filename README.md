@@ -32,6 +32,11 @@ all:
       ansible_connection: ssh
       ansible_user: root
       ansible_ssh_extra_args: '-o StrictHostKeyChecking=no'
+      # Optional: public IP the node announces to the swarm (control and data traffic).
+      # Needed when the node is behind NAT (e.g. a home router), otherwise it announces
+      # its private IP and the other nodes can't reach it. When a worker already in the
+      # swarm announces another address, the play makes it leave and join again.
+      swarm_advertise_addr: xx.xxx.xxx.xxx
     manager:
       ansible_host: xx.xxx.xxx.xxx
       ansible_connection: ssh
